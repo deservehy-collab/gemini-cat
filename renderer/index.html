@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini 猫娘额度挂件</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="widget-root" class="widget-root side-right theme-light">
+    <!-- 梦幻星空思考气泡 -->
+    <div id="bubble-wrap" class="bubble-wrap">
+      <div id="quota-bubble" class="quota-bubble" title="按住可拖拽移动">
+        <!-- 装饰四角星 -->
+        <span class="sparkle sp-1">✦</span>
+        <span class="sparkle sp-2">✧</span>
+
+        <div class="bubble-header">
+          <div class="title-group">
+            <span class="gemini-star">✦</span>
+            <span class="title-text">Gemini 额度</span>
+          </div>
+          <span id="mode-pill" class="mode-pill">CLI 实时</span>
+        </div>
+
+        <!-- 今日 5h 主看板 -->
+        <div class="daily-card">
+          <div class="daily-main">
+            <div id="daily-percent" class="daily-percent">78%</div>
+            <div class="daily-meta">
+              <span class="daily-label">5小时额度</span>
+              <div class="refresh-pill">
+                <span class="refresh-dot"></span>
+                <span id="daily-countdown" class="countdown-text">03:42:15</span>
+              </div>
+            </div>
+          </div>
+          <div class="progress-track daily-track">
+            <div id="daily-bar-fill" class="progress-fill daily-fill" style="width: 78%"></div>
+          </div>
+        </div>
+
+        <!-- 本周 7d 看板 -->
+        <div class="weekly-card">
+          <div class="weekly-top">
+            <span class="weekly-label">本周额度</span>
+            <span id="weekly-percent" class="weekly-percent">86%</span>
+          </div>
+          <div class="progress-track weekly-track">
+            <div id="weekly-bar-fill" class="progress-fill weekly-fill" style="width: 86%"></div>
+          </div>
+          <div class="weekly-bottom">
+            <span>周额度刷新</span>
+            <span id="weekly-countdown" class="weekly-countdown">3天 14:20</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 珍珠思考圆点 -->
+      <div class="thought-dots">
+        <span class="dot dot-lg"></span>
+        <span class="dot dot-sm"></span>
+      </div>
+    </div>
+
+    <!-- 猫娘台词气泡 -->
+    <div id="cat-toast" class="cat-toast hidden">贴贴！额度还很充足喵✦</div>
+
+    <!-- 底部 Gemini 娘与悬浮菜单按钮 -->
+    <div class="mascot-row">
+      <div id="mascot-box" class="mascot-box style-chibi" title="拖拽移动 · 单击贴贴 · 双击折叠气泡">
+        <div class="portrait-ring"></div>
+        <img id="mascot-img" class="mascot-img" alt="Gemini 娘" draggable="false" />
+      </div>
+      <button id="menu-btn" class="menu-btn" title="设置 / 接入 / 换装">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+
+    <!-- 快捷设置面板 -->
+    <div id="settings-panel" class="settings-panel hidden">
+      <div class="panel-header">
+        <span>✦ Gemini 娘控制台</span>
+        <button id="close-panel-btn" class="icon-btn">✕</button>
+      </div>
+
+      <div class="panel-tabs">
+        <button class="tab-btn active" data-tab="source">真实接入</button>
+        <button class="tab-btn" data-tab="calibrate">手动校准</button>
+        <button class="tab-btn" data-tab="appearance">外观装扮</button>
+      </div>
+
+      <!-- Tab 1: 官方 agy CLI 真实接入 -->
+      <div id="tab-source" class="tab-content active">
+        <div class="field-row">
+          <label>数据源</label>
+          <select id="select-source-mode">
+            <option value="agy-cli">官方 agy CLI（实时）</option>
+            <option value="manual">本地倒计时（手动）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>轮询间隔（秒）</label>
+          <input id="input-poll-sec" type="number" min="15" max="600" value="60" />
+        </div>
+        <div id="cli-status-box" class="status-box">
+          正在检测官方 agy CLI 状态...
+        </div>
+        <div id="install-progress-wrap" class="install-progress-wrap hidden">
+          <div class="progress-track">
+            <div id="install-progress-fill" class="progress-fill daily-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="install-agy-btn" class="btn primary hidden">一键安装 agy</button>
+          <button id="sync-now-btn" class="btn primary">立即同步</button>
+          <button id="open-login-btn" class="btn secondary">终端登录</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: 手动校准 -->
+      <div id="tab-calibrate" class="tab-content">
+        <div class="field-row">
+          <label>今日剩余 %</label>
+          <input id="input-daily-pct" type="number" min="0" max="100" value="78" />
+        </div>
+        <div class="field-row">
+          <label>今日刷新（时:分）</label>
+          <div class="inline-pair">
+            <input id="input-daily-h" type="number" min="0" max="5" value="3" />
+            <span>h</span>
+            <input id="input-daily-m" type="number" min="0" max="59" value="42" />
+            <span>m</span>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>本周剩余 %</label>
+          <input id="input-weekly-pct" type="number" min="0" max="100" value="86" />
+        </div>
+        <div class="field-row">
+          <label>周刷新（天:时）</label>
+          <div class="inline-pair">
+            <input id="input-weekly-d" type="number" min="0" max="7" value="3" />
+            <span>d</span>
+            <input id="input-weekly-h" type="number" min="0" max="23" value="14" />
+            <span>h</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="apply-calibrate-btn" class="btn primary">保存校准</button>
+          <button id="sim-consume-btn" class="btn secondary">模拟 -5%</button>
+          <button id="sim-full-btn" class="btn secondary">回满</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: 外观装扮 -->
+      <div id="tab-appearance" class="tab-content">
+        <div class="field-row">
+          <label>立绘样式</label>
+          <select id="select-avatar-style">
+            <option value="chibi">Q版贴贴猫娘（透明）</option>
+            <option value="portrait">星空阳台立绘（徽章）</option>
+            <option value="custom">自定义透明 PNG</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>气泡主题</label>
+          <select id="select-theme">
+            <option value="light">柔光云朵（浅色）</option>
+            <option value="dark">深空星夜（深色）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>整体缩放</label>
+          <input id="input-scale" type="range" min="0.75" max="1.15" step="0.05" value="1" />
+        </div>
+        <div class="field-row">
+          <label>透明度</label>
+          <input id="input-opacity" type="range" min="0.5" max="1" step="0.05" value="1" />
+        </div>
+        <div class="field-row checkbox-row">
+          <label><input id="check-top" type="checkbox" checked /> 始终置顶</label>
+          <label><input id="check-bubble" type="checkbox" checked /> 显示气泡</label>
+        </div>
+        <div class="field-row checkbox-row">
+          <label><input id="check-follow" type="checkbox" checked /> 跟随反重力显隐</label>
+          <label><input id="check-autostart" type="checkbox" /> 开机自启</label>
+        </div>
+        <div class="btn-row">
+          <button id="pick-avatar-btn" class="btn secondary">导入图片</button>
+          <button id="reset-pos-btn" class="btn secondary">重置位置</button>
+          <button id="quit-btn" class="btn danger">退出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
