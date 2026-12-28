@@ -124,14 +124,11 @@ function applyStateToUI() {
   bubbleWrap.classList.toggle('collapsed', state.bubbleVisible === false);
 
   // 立绘样式切换
-  const style = state.avatarStyle || 'chibi';
-  mascotBox.classList.toggle('style-portrait', style === 'portrait');
-  mascotBox.classList.toggle('style-chibi', style !== 'portrait');
+  const style = state.avatarStyle === 'custom' ? 'custom' : 'chibi';
+  mascotBox.classList.add('style-chibi');
 
   let avatarUrl = state.chibiAvatarUrl;
-  if (style === 'portrait' && state.portraitAvatarUrl) {
-    avatarUrl = state.portraitAvatarUrl;
-  } else if (style === 'custom' && state.customAvatarUrl) {
+  if (style === 'custom' && state.customAvatarUrl) {
     avatarUrl = state.customAvatarUrl;
   } else if (Array.isArray(state.expressions) && state.expressions.length > 0) {
     const safeIdx = expressionIdx % state.expressions.length;

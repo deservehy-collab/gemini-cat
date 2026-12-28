@@ -35,7 +35,7 @@ function getDefaultConfig() {
     scale: 1,
     side: 'right',
     theme: 'light', // 'light' | 'dark'
-    avatarStyle: 'chibi', // 'chibi' | 'portrait' | 'custom'
+    avatarStyle: 'chibi', // 'chibi' | 'custom'
     bubbleVisible: true,
     customAvatarPath: '',
     customAgyPath: '',
@@ -70,7 +70,6 @@ function saveConfig(patch) {
 
 function enrichConfig(cfg) {
   const chibiPath = path.join(__dirname, 'assets', 'gemini-cat-chibi.png');
-  const portraitPath = path.join(__dirname, 'assets', 'gemini-cat-portrait.png');
   const exprDir = path.join(__dirname, 'assets', 'expressions');
   const exprDefs = [
     { id: 'tietie', file: 'tietie.png', line: '贴贴！额度还很充足，放心使唤喵✦' },
@@ -90,7 +89,6 @@ function enrichConfig(cfg) {
   return {
     ...cfg,
     chibiAvatarUrl: fs.existsSync(chibiPath) ? pathToFileURL(chibiPath).href : '',
-    portraitAvatarUrl: fs.existsSync(portraitPath) ? pathToFileURL(portraitPath).href : '',
     expressions,
     customAvatarUrl:
       cfg.customAvatarPath && fs.existsSync(cfg.customAvatarPath) ? pathToFileURL(cfg.customAvatarPath).href : ''
