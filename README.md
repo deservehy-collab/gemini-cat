@@ -15,7 +15,7 @@
 
 ### 方式一：下载 Windows 安装包（推荐普通用户）
 
-1. 前往本仓库右侧 **Releases** 页面下载 `Gemini-Cat-Setup-1.0.0.exe`。
+1. 点击前往 [最新安装包下载页（Releases）](https://github.com/deservehy-collab/gemini-cat/releases/latest)，下载 `Gemini-Cat-Setup-*.exe`。
 2. 双击运行安装向导，**可自由选择安装路径**（例如 D 盘），安装完成后会自动创建桌面与开始菜单快捷方式（首次运行若弹出 Windows SmartScreen 提示，点击「更多信息 → 仍要运行」）。
 3. **接入真实 Gemini 额度**：
    - 若本机已安装官方 `agy` CLI 且登录过 Antigravity，启动约 10 秒后会自动变成绿色 **`CLI 已同步`**，无需任何操作。
@@ -43,7 +43,7 @@ npm start
 
 ```powershell
 npm run build
-# 产物位于 dist/Gemini-Cat-Setup-1.0.0.exe
+# 产物位于 dist/Gemini-Cat-Setup-<版本号>.exe
 ```
 
 ---
