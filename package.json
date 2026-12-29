@@ -11,6 +11,7 @@
   "build": {
     "appId": "com.deserve.gemini-cat",
     "productName": "Gemini-Cat",
+    "afterPack": "scripts/set-icon.js",
     "directories": {
       "output": "dist"
     },
@@ -31,7 +32,7 @@
           ]
         }
       ],
-      "icon": "assets/app-icon.png",
+      "icon": "assets/app-icon.ico",
       "artifactName": "Gemini-Cat-Setup-${version}.exe"
     },
     "nsis": {
@@ -41,12 +42,15 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Gemini Cat",
+      "installerIcon": "assets/app-icon.ico",
+      "uninstallerIcon": "assets/app-icon.ico",
+      "installerHeaderIcon": "assets/app-icon.ico",
       "deleteAppDataOnUninstall": false
     }
   },
-  "dependencies": {},
   "devDependencies": {
     "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "rcedit": "^5.0.1"
   }
 }

@@ -133,6 +133,7 @@ async function createWindow() {
     x: Math.round(pos.x),
     y: Math.round(pos.y),
     show: shouldShowInitially,
+    icon: path.join(__dirname, 'assets', 'app-icon.png'),
     transparent: true,
     frame: false,
     resizable: false,
