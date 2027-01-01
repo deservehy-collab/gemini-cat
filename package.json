@@ -1,6 +1,6 @@
 {
   "name": "gemini-cat",
-  "version": "2026.12.29",
+  "version": "2027.1.1",
   "author": "deservehy",
   "description": "Gemini 猫娘桌面悬浮额度挂件（支持今日 5h 额度、本周额度、刷新倒计时与跟随 Antigravity 自动显隐）",
   "main": "main.js",

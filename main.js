@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, dialog, nativeImage, powerMonitor } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -14,6 +14,27 @@ let tray = null;
 let rebuildTrayMenu = null;
 let watcher = null;
 let userManuallyHidden = false;
+let widgetShown = true;
+
+function setWidgetVisible(visible) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  widgetShown = Boolean(visible);
+  const cfg = loadConfig();
+  if (widgetShown) {
+    if (!mainWindow.isVisible()) mainWindow.showInactive();
+    mainWindow.setIgnoreMouseEvents(false);
+    mainWindow.setOpacity(1);
+    mainWindow.setBackgroundColor('#00000000');
+    if (cfg.alwaysOnTop !== false) {
+      mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    }
+  } else {
+    // 使用透明度 0 + 鼠标穿透隐藏，避免 Windows DWM 在 hide/show 后丢失透明层并画出黑底和经典标题栏
+    mainWindow.setOpacity(0);
+    mainWindow.setIgnoreMouseEvents(true);
+  }
+  if (rebuildTrayMenu) rebuildTrayMenu();
+}
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'gemini-cat-config.json');
@@ -132,13 +153,18 @@ async function createWindow() {
     height: WINDOW_HEIGHT,
     x: Math.round(pos.x),
     y: Math.round(pos.y),
-    show: shouldShowInitially,
+    show: true,
+    title: '',
     icon: path.join(__dirname, 'assets', 'app-icon.png'),
     transparent: true,
+    backgroundColor: '#00000000',
     frame: false,
+    thickFrame: false,
+    roundedCorners: false,
     resizable: false,
     maximizable: false,
     minimizable: false,
+    fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: config.alwaysOnTop !== false,
     hasShadow: false,
@@ -154,6 +180,7 @@ async function createWindow() {
   }
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  setWidgetVisible(shouldShowInitially);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -167,16 +194,15 @@ function startAntigravityWatcher() {
     onChange: (running) => {
       if (!mainWindow) return;
       if (running) {
-        if (!userManuallyHidden && !mainWindow.isVisible()) {
-          mainWindow.showInactive();
+        if (!userManuallyHidden && !widgetShown) {
+          setWidgetVisible(true);
         }
       } else {
         userManuallyHidden = false;
-        if (mainWindow.isVisible()) {
-          mainWindow.hide();
+        if (widgetShown) {
+          setWidgetVisible(false);
         }
       }
-      if (rebuildTrayMenu) rebuildTrayMenu();
     }
   });
   watcher.setEnabled(cfg.followAntigravity !== false);
@@ -193,20 +219,19 @@ function createTray() {
 
   rebuildTrayMenu = () => {
     const cfg = loadConfig();
-    const visible = Boolean(mainWindow && mainWindow.isVisible());
+    const visible = Boolean(mainWindow && widgetShown);
     const menu = Menu.buildFromTemplate([
       {
         label: visible ? '隐藏挂件' : '显示挂件',
         click: () => {
           if (!mainWindow) return;
-          if (mainWindow.isVisible()) {
+          if (widgetShown) {
             userManuallyHidden = true;
-            mainWindow.hide();
+            setWidgetVisible(false);
           } else {
             userManuallyHidden = false;
-            mainWindow.show();
+            setWidgetVisible(true);
           }
-          rebuildTrayMenu();
         }
       },
       {
@@ -217,8 +242,8 @@ function createTray() {
           const updated = saveConfig({ followAntigravity: item.checked });
           userManuallyHidden = false;
           if (watcher) watcher.setEnabled(item.checked);
-          if (!item.checked && mainWindow && !mainWindow.isVisible()) {
-            mainWindow.show();
+          if (!item.checked && mainWindow && !widgetShown) {
+            setWidgetVisible(true);
           }
           if (mainWindow) {
             mainWindow.webContents.send('config-updated', enrichConfig(updated));
@@ -273,9 +298,8 @@ function createTray() {
   tray.on('click', () => {
     if (!mainWindow) return;
     userManuallyHidden = false;
-    if (mainWindow.isVisible()) mainWindow.focus();
-    else mainWindow.show();
-    rebuildTrayMenu();
+    setWidgetVisible(true);
+    mainWindow.focus();
   });
 }
 
@@ -290,8 +314,8 @@ ipcMain.handle('save-config', (_event, patch) => {
   if (typeof patch.followAntigravity === 'boolean') {
     userManuallyHidden = false;
     if (watcher) watcher.setEnabled(patch.followAntigravity);
-    if (!patch.followAntigravity && mainWindow && !mainWindow.isVisible()) {
-      mainWindow.show();
+    if (!patch.followAntigravity && mainWindow && !widgetShown) {
+      setWidgetVisible(true);
     }
   }
   if (typeof patch.openAtLogin === 'boolean') {
@@ -434,9 +458,8 @@ if (!gotLock) {
   app.on('second-instance', () => {
     if (mainWindow) {
       userManuallyHidden = false;
-      if (!mainWindow.isVisible()) mainWindow.show();
+      setWidgetVisible(true);
       mainWindow.focus();
-      if (rebuildTrayMenu) rebuildTrayMenu();
     }
   });
 
@@ -446,6 +469,15 @@ if (!gotLock) {
     await createWindow();
     createTray();
     startAntigravityWatcher();
+
+    // 电脑休眠唤醒或显示器分辨率变化后，强制刷新透明层，防止 Windows DWM 变黑底
+    const refreshTransparency = () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.setBackgroundColor('#00000000');
+      if (widgetShown) setWidgetVisible(true);
+    };
+    powerMonitor.on('resume', () => setTimeout(refreshTransparency, 1500));
+    screen.on('display-metrics-changed', () => setTimeout(refreshTransparency, 500));
   });
 
   app.on('before-quit', () => {
