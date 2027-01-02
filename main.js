@@ -22,16 +22,11 @@ function setWidgetVisible(visible) {
   const cfg = loadConfig();
   if (widgetShown) {
     if (!mainWindow.isVisible()) mainWindow.showInactive();
-    mainWindow.setIgnoreMouseEvents(false);
-    mainWindow.setOpacity(1);
-    mainWindow.setBackgroundColor('#00000000');
     if (cfg.alwaysOnTop !== false) {
       mainWindow.setAlwaysOnTop(true, 'screen-saver');
     }
   } else {
-    // 使用透明度 0 + 鼠标穿透隐藏，避免 Windows DWM 在 hide/show 后丢失透明层并画出黑底和经典标题栏
-    mainWindow.setOpacity(0);
-    mainWindow.setIgnoreMouseEvents(true);
+    if (mainWindow.isVisible()) mainWindow.hide();
   }
   if (rebuildTrayMenu) rebuildTrayMenu();
 }
@@ -153,13 +148,11 @@ async function createWindow() {
     height: WINDOW_HEIGHT,
     x: Math.round(pos.x),
     y: Math.round(pos.y),
-    show: true,
+    show: shouldShowInitially,
     title: '',
     icon: path.join(__dirname, 'assets', 'app-icon.png'),
     transparent: true,
-    backgroundColor: '#00000000',
     frame: false,
-    thickFrame: false,
     roundedCorners: false,
     resizable: false,
     maximizable: false,
@@ -175,12 +168,12 @@ async function createWindow() {
     }
   });
 
+  widgetShown = shouldShowInitially;
   if (config.alwaysOnTop !== false) {
     mainWindow.setAlwaysOnTop(true, 'screen-saver');
   }
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  setWidgetVisible(shouldShowInitially);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -470,14 +463,15 @@ if (!gotLock) {
     createTray();
     startAntigravityWatcher();
 
-    // 电脑休眠唤醒或显示器分辨率变化后，强制刷新透明层，防止 Windows DWM 变黑底
-    const refreshTransparency = () => {
-      if (!mainWindow || mainWindow.isDestroyed()) return;
-      mainWindow.setBackgroundColor('#00000000');
-      if (widgetShown) setWidgetVisible(true);
-    };
-    powerMonitor.on('resume', () => setTimeout(refreshTransparency, 1500));
-    screen.on('display-metrics-changed', () => setTimeout(refreshTransparency, 500));
+    // 电脑休眠唤醒后重新确保置顶层级
+    powerMonitor.on('resume', () => {
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed() && widgetShown) {
+          const c = loadConfig();
+          if (c.alwaysOnTop !== false) mainWindow.setAlwaysOnTop(true, 'screen-saver');
+        }
+      }, 1500);
+    });
   });
 
   app.on('before-quit', () => {
