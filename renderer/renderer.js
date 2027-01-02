@@ -35,7 +35,7 @@ const inputOpacity = document.getElementById('input-opacity');
 const checkTop = document.getElementById('check-top');
 const checkBubble = document.getElementById('check-bubble');
 const checkFollow = document.getElementById('check-follow');
-const checkAutostart = document.getElementById('check-autostart');
+const checkCompanion = document.getElementById('check-companion');
 
 let state = null;
 let displayedDaily = 78;
@@ -234,7 +234,7 @@ function applyStateToUI() {
   checkTop.checked = state.alwaysOnTop !== false;
   checkBubble.checked = state.bubbleVisible !== false;
   checkFollow.checked = state.followAntigravity !== false;
-  checkAutostart.checked = Boolean(state.openAtLogin);
+  checkCompanion.checked = Boolean(state.companionAutoLaunch);
 
   const now = Date.now();
   const dRem = Math.max(0, state.dailyResetAt - now);
@@ -600,10 +600,18 @@ checkFollow.addEventListener('change', async () => {
   showToast(checkFollow.checked ? '已开启：仅在打开反重力时显示喵✦' : '已改为始终常驻桌面喵～');
 });
 
-checkAutostart.addEventListener('change', async () => {
-  state = await window.geminiCat.saveConfig({ openAtLogin: checkAutostart.checked });
+checkCompanion.addEventListener('change', async () => {
+  const enabled = checkCompanion.checked;
+  state = await window.geminiCat.saveConfig({
+    companionAutoLaunch: enabled,
+    followAntigravity: enabled ? true : state.followAntigravity
+  });
   applyStateToUI();
-  showToast(checkAutostart.checked ? '已开启开机静默自启（打包 exe 生效）' : '已关闭开机自启');
+  showToast(
+    enabled
+      ? '已开启：平时不占内存，开反重力自动启动、关闭自动退出✦'
+      : '已关闭随反重力自动启停'
+  );
 });
 
 document.getElementById('pick-avatar-btn').addEventListener('click', async () => {

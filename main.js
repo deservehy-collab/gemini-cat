@@ -5,9 +5,16 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { fetchAgyCliUsage, checkAgyInstalled, installAgyCli } = require('./src/providers');
 const { AntigravityWatcher, isAntigravityRunning } = require('./src/window-watcher');
+const {
+  getWatcherScriptPath,
+  enableCompanionAutoLaunch,
+  disableCompanionAutoLaunch
+} = require('./src/companion');
 
 const WINDOW_WIDTH = 340;
 const WINDOW_HEIGHT = 460;
+
+const LAUNCHED_BY_COMPANION = process.argv.includes('--follow-exit');
 
 let mainWindow = null;
 let tray = null;
@@ -15,6 +22,7 @@ let rebuildTrayMenu = null;
 let watcher = null;
 let userManuallyHidden = false;
 let widgetShown = true;
+let sawAntigravityRunning = false;
 
 function setWidgetVisible(visible) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -45,7 +53,8 @@ function getDefaultConfig() {
     weeklyPercent: 86,
     weeklyResetAt: now + (3 * 24 * 3600 + 14 * 3600 + 20 * 60) * 1000,
     alwaysOnTop: true,
-    followAntigravity: true, // 默认：点开 Antigravity 自动显示，关掉自动隐藏到托盘
+    followAntigravity: true, // 默认：随 Antigravity 启动而启动，关闭而彻底退出
+    companionAutoLaunch: false, // 轻量原生守护：平时不跑 Electron，开反重力自动拉起、关反重力自动退出
     openAtLogin: false,
     opacity: 1,
     scale: 1,
@@ -137,16 +146,22 @@ function enrichConfig(cfg) {
   };
 }
 
-function applyAutoStartSetting(enabled) {
-  // 仅在打包后的 exe 中写入系统开机启动项，开发态避免把裸 electron.exe 写进启动项
+async function applyCompanionSetting(enabled) {
   if (!app.isPackaged) return;
   try {
-    app.setLoginItemSettings({
-      openAtLogin: Boolean(enabled),
-      args: ['--hidden']
-    });
+    // 清理旧版重型 Electron 开机自启，统一改由 3MB 轻量原生守护接管
+    app.setLoginItemSettings({ openAtLogin: false });
+    if (enabled) {
+      const vbsPath = getWatcherScriptPath(app.isPackaged, __dirname);
+      await enableCompanionAutoLaunch({
+        exePath: process.execPath,
+        vbsPath
+      });
+    } else {
+      await disableCompanionAutoLaunch();
+    }
   } catch (err) {
-    console.error('Failed to update login item settings:', err);
+    console.error('Failed to update companion auto-launch setting:', err);
   }
 }
 
@@ -164,9 +179,14 @@ async function createWindow() {
   const startHiddenArg = process.argv.includes('--hidden');
 
   let shouldShowInitially = !startHiddenArg;
-  if (config.followAntigravity !== false) {
+  if (config.followAntigravity !== false && !LAUNCHED_BY_COMPANION) {
     const agyRunning = await isAntigravityRunning();
-    shouldShowInitially = agyRunning;
+    if (agyRunning) sawAntigravityRunning = true;
+    // 若用户直接从桌面手动打开设置，即使反重力未开也允许显示；仅在 --hidden 时隐藏
+    shouldShowInitially = agyRunning || !startHiddenArg;
+  } else if (LAUNCHED_BY_COMPANION) {
+    sawAntigravityRunning = true;
+    shouldShowInitially = true;
   }
 
   mainWindow = new BrowserWindow({
@@ -212,11 +232,19 @@ function startAntigravityWatcher() {
     intervalMs: 2000,
     onChange: (running) => {
       if (!mainWindow) return;
+      const curCfg = loadConfig();
       if (running) {
+        sawAntigravityRunning = true;
         if (!userManuallyHidden && !widgetShown) {
           setWidgetVisible(true);
         }
       } else {
+        // 如果是由轻量守护拉起，或开启了随反重力自动启停且刚刚检测到反重力退出：
+        // 直接彻底退出 Electron 进程，释放全部内存！
+        if (LAUNCHED_BY_COMPANION || (curCfg.companionAutoLaunch && sawAntigravityRunning)) {
+          app.quit();
+          return;
+        }
         userManuallyHidden = false;
         if (widgetShown) {
           setWidgetVisible(false);
@@ -224,7 +252,7 @@ function startAntigravityWatcher() {
       }
     }
   });
-  watcher.setEnabled(cfg.followAntigravity !== false);
+  watcher.setEnabled(cfg.followAntigravity !== false || LAUNCHED_BY_COMPANION);
 }
 
 function createTray() {
@@ -271,15 +299,21 @@ function createTray() {
         }
       },
       {
-        label: '开机静默自启',
+        label: '随 Antigravity 自动启停（零常驻）',
         type: 'checkbox',
-        checked: Boolean(cfg.openAtLogin),
-        click: (item) => {
-          const updated = saveConfig({ openAtLogin: item.checked });
-          applyAutoStartSetting(item.checked);
+        checked: Boolean(cfg.companionAutoLaunch),
+        click: async (item) => {
+          const updated = saveConfig({
+            companionAutoLaunch: item.checked,
+            openAtLogin: false,
+            followAntigravity: item.checked ? true : cfg.followAntigravity
+          });
+          await applyCompanionSetting(item.checked);
+          if (watcher && item.checked) watcher.setEnabled(true);
           if (mainWindow) {
             mainWindow.webContents.send('config-updated', enrichConfig(updated));
           }
+          rebuildTrayMenu();
         }
       },
       {
@@ -337,8 +371,11 @@ ipcMain.handle('save-config', (_event, patch) => {
       setWidgetVisible(true);
     }
   }
-  if (typeof patch.openAtLogin === 'boolean') {
-    applyAutoStartSetting(patch.openAtLogin);
+  if (typeof patch.companionAutoLaunch === 'boolean') {
+    applyCompanionSetting(patch.companionAutoLaunch);
+    if (patch.companionAutoLaunch && watcher) {
+      watcher.setEnabled(true);
+    }
   }
   if (rebuildTrayMenu) rebuildTrayMenu();
   return enrichConfig(updated);
@@ -484,7 +521,13 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     const cfg = loadConfig();
-    applyAutoStartSetting(Boolean(cfg.openAtLogin));
+    // 兼容旧配置：如果以前开过 openAtLogin，平滑迁移到轻量随反重力自动启停
+    if (cfg.openAtLogin && !cfg.companionAutoLaunch) {
+      saveConfig({ companionAutoLaunch: true, openAtLogin: false });
+      await applyCompanionSetting(true);
+    } else if (cfg.companionAutoLaunch) {
+      await applyCompanionSetting(true);
+    }
     await createWindow();
     createTray();
     startAntigravityWatcher();
