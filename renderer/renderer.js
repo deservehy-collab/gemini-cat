@@ -44,7 +44,43 @@ let toastTimer = null;
 let cliState = 'idle'; // 'idle' | 'syncing' | 'ok' | 'missing' | 'need-login' | 'retry'
 let syncInFlight = false;
 let consecutiveSyncFails = 0;
-let expressionIdx = 0;
+let currentTier = null;
+let tierExprIdx = { high: 0, mid: 0, low: 0, critical: 0 };
+
+function getQuotaTier(pct) {
+  if (pct >= 80) return 'high';
+  if (pct >= 50) return 'mid';
+  if (pct >= 20) return 'low';
+  return 'critical';
+}
+
+function getTierExpressions(tier) {
+  const tiers = state && state.expressionTiers;
+  if (tiers && Array.isArray(tiers[tier]) && tiers[tier].length > 0) {
+    return tiers[tier];
+  }
+  return (state && state.expressions) || [];
+}
+
+function getQuotaAuraFilter(pct) {
+  if (pct >= 80) return 'drop-shadow(0 8px 16px rgba(139, 92, 246, 0.34))';
+  if (pct >= 50) return 'drop-shadow(0 8px 15px rgba(236, 72, 153, 0.28))';
+  if (pct >= 20) return 'drop-shadow(0 8px 16px rgba(245, 158, 11, 0.36))';
+  return 'drop-shadow(0 8px 18px rgba(244, 63, 94, 0.44)) saturate(0.9)';
+}
+
+function swapMascotImage(url, animate = false) {
+  if (!url || mascotImg.src === url) return;
+  if (!animate) {
+    mascotImg.src = url;
+    return;
+  }
+  mascotImg.classList.add('switching');
+  setTimeout(() => {
+    mascotImg.src = url;
+    mascotImg.classList.remove('switching');
+  }, 110);
+}
 
 const NORMAL_LINES = [
   '贴贴！额度还很充足，放心使唤喵✦',
@@ -123,19 +159,32 @@ function applyStateToUI() {
   root.style.opacity = String(state.opacity ?? 1);
   bubbleWrap.classList.toggle('collapsed', state.bubbleVisible === false);
 
-  // 立绘样式切换
+  // 立绘样式切换 & 随额度 4 档（0-20 / 20-50 / 50-80 / 80-100）渐变表情
   const style = state.avatarStyle === 'custom' ? 'custom' : 'chibi';
   mascotBox.classList.add('style-chibi');
+
+  const pct = state.dailyPercent;
+  const nextTier = getQuotaTier(pct);
+  const tierChanged = currentTier !== null && currentTier !== nextTier;
+  currentTier = nextTier;
+
+  mascotImg.style.filter = getQuotaAuraFilter(pct);
 
   let avatarUrl = state.chibiAvatarUrl;
   if (style === 'custom' && state.customAvatarUrl) {
     avatarUrl = state.customAvatarUrl;
-  } else if (Array.isArray(state.expressions) && state.expressions.length > 0) {
-    const safeIdx = expressionIdx % state.expressions.length;
-    avatarUrl = state.expressions[safeIdx].url;
+  } else {
+    const tierList = getTierExpressions(nextTier);
+    if (tierList.length > 0) {
+      const idx = (tierExprIdx[nextTier] || 0) % tierList.length;
+      avatarUrl = tierList[idx].url;
+    }
   }
-  if (avatarUrl && mascotImg.src !== avatarUrl) {
-    mascotImg.src = avatarUrl;
+  swapMascotImage(avatarUrl, tierChanged);
+  if (tierChanged) {
+    mascotBox.classList.remove('bounce');
+    void mascotBox.offsetWidth;
+    mascotBox.classList.add('bounce');
   }
 
   // 模式徽标（严格区分已同步 / 未装 CLI / 未登录 / 网络重试）
@@ -162,12 +211,11 @@ function applyStateToUI() {
     modePill.textContent = '本地计时';
   }
 
-  // 颜色预警
-  const pct = state.dailyPercent;
-  dailyPercentEl.classList.toggle('low', pct <= 30 && pct > 15);
-  dailyPercentEl.classList.toggle('critical', pct <= 15);
-  quotaBubble.classList.toggle('warn-low', pct <= 30 && pct > 15);
-  quotaBubble.classList.toggle('warn-critical', pct <= 15);
+  // 颜色预警（对齐 0-20 / 20-50 阶段）
+  dailyPercentEl.classList.toggle('low', pct < 50 && pct >= 20);
+  dailyPercentEl.classList.toggle('critical', pct < 20);
+  quotaBubble.classList.toggle('warn-low', pct < 50 && pct >= 20);
+  quotaBubble.classList.toggle('warn-critical', pct < 20);
 
   animateDailyNumber(pct);
   dailyBarFill.style.width = `${pct}%`;
@@ -360,14 +408,15 @@ bindDraggable(
     mascotBox.classList.add('bounce');
 
     const style = (state && state.avatarStyle) || 'chibi';
-    const exprs = (state && state.expressions) || [];
-    if (style === 'chibi' && exprs.length > 1) {
-      expressionIdx = (expressionIdx + 1) % exprs.length;
-      const cur = exprs[expressionIdx];
-      mascotImg.src = cur.url;
+    const tier = getQuotaTier(state ? state.dailyPercent : 100);
+    const tierList = getTierExpressions(tier);
+    if (style === 'chibi' && tierList.length > 0) {
+      tierExprIdx[tier] = ((tierExprIdx[tier] || 0) + 1) % tierList.length;
+      const cur = tierList[tierExprIdx[tier]];
+      swapMascotImage(cur.url, true);
       showToast(cur.line);
     } else {
-      const pool = state && state.dailyPercent <= 25 ? LOW_LINES : NORMAL_LINES;
+      const pool = state && state.dailyPercent < 20 ? LOW_LINES : NORMAL_LINES;
       showToast(pool[Math.floor(Math.random() * pool.length)]);
     }
   },

@@ -87,25 +87,51 @@ function saveConfig(patch) {
 function enrichConfig(cfg) {
   const chibiPath = path.join(__dirname, 'assets', 'gemini-cat-chibi.png');
   const exprDir = path.join(__dirname, 'assets', 'expressions');
-  const exprDefs = [
-    { id: 'tietie', file: 'tietie.png', line: '贴贴！额度还很充足，放心使唤喵✦' },
-    { id: 'peek', file: 'peek.png', line: '暗中观察…主人在写什么好东西喵👀' },
-    { id: 'proud', file: 'proud.png', line: '哼哼~ 本大小姐可是 100% 聪明喵✨' },
-    { id: 'pet', file: 'pet.png', line: '要摸摸！再多点一下嘛喵💕' },
-    { id: 'tsundere', file: 'tsundere.png', line: '你才是笨蛋！才、才不是在帮你盯额度呢💢' },
-    { id: 'angry', file: 'angry.png', line: '哈一!! 超凶警告：小心额度见底触发 429 喵😾' }
-  ];
-  const expressions = exprDefs
-    .map((e) => {
-      const full = path.join(exprDir, e.file);
-      return fs.existsSync(full) ? { id: e.id, url: pathToFileURL(full).href, line: e.line } : null;
-    })
-    .filter(Boolean);
+  // 4 个额度阶段（80-100 / 50-80 / 20-50 / 0-20）× 每阶段 4 套表情 = 16 套
+  const tierDefs = {
+    high: [
+      { id: 'tietie', file: 'tietie.png', line: '贴贴！额度满满，随便使唤本小姐喵✦' },
+      { id: 'proud', file: 'proud.png', line: '哼哼~ 满血状态，100% 聪明喵✨' },
+      { id: 'wink_heart', file: 'wink_heart.png', line: '给你比心！今天也要一起冲鸭喵💕' },
+      { id: 'star_hug', file: 'star_hug.png', line: '抱着小星星，算力多到用不完喵⭐' }
+    ],
+    mid: [
+      { id: 'chill_tea', file: 'chill_tea.png', line: '额度还很稳，先喝口珍珠奶茶喵🧋' },
+      { id: 'think_tilt', file: 'think_tilt.png', line: '歪头思考中…接下来写什么代码呢喵？' },
+      { id: 'pet', file: 'pet.png', line: '要摸摸！摸完继续帮主人干活喵💕' },
+      { id: 'peek', file: 'peek.png', line: '暗中观察…主人在写什么好东西喵👀' }
+    ],
+    low: [
+      { id: 'sweat', file: 'sweat.png', line: '擦汗…额度掉到一半以下啦，注意节奏喵💦' },
+      { id: 'sleepy', file: 'sleepy.png', line: '哈欠…算力消耗有点快，本猫困困了喵😪' },
+      { id: 'pout', file: 'pout.png', line: '鼓嘴！再这么猛用就要见底啦喵💢' },
+      { id: 'tsundere', file: 'tsundere.png', line: '你才是笨蛋！省着点用额度嘛喵💢' }
+    ],
+    critical: [
+      { id: 'cry', file: 'cry.png', line: '呜呜呜额度快没了…欺负猫猫啦😭' },
+      { id: 'dizzy', file: 'dizzy.png', line: '电量告急…猫猫眼冒金星快晕倒了喵🪫' },
+      { id: 'panic', file: 'panic.png', line: '抱头惊恐！马上就要触发 429 啦喵😱' },
+      { id: 'angry', file: 'angry.png', line: '哈一!! 超凶警告：额度见底快等刷新喵😾' }
+    ]
+  };
+
+  const expressionTiers = {};
+  const allExpressions = [];
+  for (const [tier, list] of Object.entries(tierDefs)) {
+    expressionTiers[tier] = list
+      .map((e) => {
+        const full = path.join(exprDir, e.file);
+        return fs.existsSync(full) ? { id: e.id, tier, url: pathToFileURL(full).href, line: e.line } : null;
+      })
+      .filter(Boolean);
+    allExpressions.push(...expressionTiers[tier]);
+  }
 
   return {
     ...cfg,
     chibiAvatarUrl: fs.existsSync(chibiPath) ? pathToFileURL(chibiPath).href : '',
-    expressions,
+    expressionTiers,
+    expressions: allExpressions,
     customAvatarUrl:
       cfg.customAvatarPath && fs.existsSync(cfg.customAvatarPath) ? pathToFileURL(cfg.customAvatarPath).href : ''
   };

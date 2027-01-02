@@ -469,7 +469,16 @@ body {
   object-fit: contain;
   object-position: bottom center;
   filter: drop-shadow(0 8px 14px rgba(76, 29, 149, 0.24));
-  transition: transform 0.22s ease;
+  transition: transform 0.22s ease, opacity 0.14s ease, filter 0.45s ease;
+}
+
+.mascot-img.switching {
+  opacity: 0.25;
+  transform: scale(0.94);
+}
+
+.widget-root.side-left .mascot-img.switching {
+  transform: scaleX(-1) scale(0.94);
 }
 
 .widget-root.side-left .mascot-img {
